@@ -130,6 +130,10 @@ const MenuRow menu_rows[] = {
     { MC_CONTROLS, NULL, ML_SET, "Vertical Camera Speed",
       .help = "How fast the right stick moves the camera up and down." },
     { MC_CONTROLS, NULL, ML_SET, "Stick Aiming Speed" },
+#ifdef __SWITCH__
+    { MC_CONTROLS, NULL, ML_SET, "Gyro Aiming" },
+    { MC_CONTROLS, NULL, ML_SET, "Gyro Speed" },
+#endif
     { MC_CONTROLS, NULL, ML_SET, "Invert Stick Y",
       .help = "Pushing the right stick up looks down." },
     { MC_CONTROLS, NULL, ML_PAGE, NULL, MC_PAD_ADV, "Advanced", .help = "The sticks' dead zones." },

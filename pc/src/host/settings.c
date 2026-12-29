@@ -632,6 +632,10 @@ const Setting g_settings[] = {
     { SP_TPS, "Horizontal Camera Speed", V(g_tps.pad_sens_x), 10, 300, 5, .fmt = "%d%%", .help = "Set horizontal camera speed. At 100%, a full stick turn covers 180 degrees per second." },
     { SP_TPS, "Vertical Camera Speed", V(g_tps.pad_sens_y), 10, 300, 5, .fmt = "%d%%" },
     { SP_TPS, "Stick Aiming Speed", V(g_tps.pad_aim_sens), 10, 200, 5, .fmt = "%d%%", .help = "Adjust right stick speed while aiming, relative to normal camera speed." },
+#ifdef __SWITCH__
+    { SP_TPS, "Gyro Aiming", V(g_tps.pad_gyro), 0, 1, 1, .help = "Turn the controller to aim, along with the right stick (handheld, Pro Controller, right Joy-Con)." },
+    { SP_TPS, "Gyro Speed", V(g_tps.pad_gyro_sens), 10, 400, 10, .fmt = "%d%%", .help = "100%: the aim turns as much as the controller." },
+#endif
     { SP_TPS, "Invert Stick Y", V(g_tps.pad_invert_y), 0, 1, 1 },
     { SP_TPS, "Movement Dead Zone", V(g_tps.pad_dead_move), 0, 50, 5, .fmt = "%d%%" },
     { SP_TPS, "Camera Dead Zone", V(g_tps.pad_dead_look), 0, 50, 5, .fmt = "%d%%" },

@@ -24,7 +24,8 @@
 
 TpsConfig g_tps = { .fov = 75, .aim_fov = 65, .dist = 140, .aim_dist = 100, .height = 165, .shoulder = 35,
                     .sens_x = 100, .sens_y = 100, .aim_sens = 70, .crosshair = 1, .fp_fov = 85, .fp_body = 1, .precise = 1, .hit_react = 1, .headshots = 1, .atmos = 1, .key = 62 /* F5 */,
-                    .pad_modern = 1, .pad_sens_x = 100, .pad_sens_y = 100, .pad_aim_sens = 50, .pad_dead_move = 20, .pad_dead_look = 15 };
+                    .pad_modern = 1, .pad_sens_x = 100, .pad_sens_y = 100, .pad_aim_sens = 50, .pad_dead_move = 20, .pad_dead_look = 15,
+                    .pad_gyro = 1, .pad_gyro_sens = 150 };
 int tps_on;            /* hooks active (changes only at the frame hand-off) */
 int tps_cam_active;    /* our camera is the view of the current frame */
 
@@ -1066,6 +1067,14 @@ static int pad_sticks(unsigned int* pad)
             stick_yaw = -rx * STICK_YAW * g_tps.pad_sens_x / 100.0f;
             stick_pitch = (g_tps.pad_invert_y ? -ry : ry) * STICK_PITCH * g_tps.pad_sens_y / 100.0f;
         }
+#ifdef __SWITCH__
+        {   /* the controller's turn, read every frame (its time step), as more of the stick: at its own speed, so without
+               the stick's aiming speed that tps_player and scope_look apply */
+            extern int nx_gyro_read(float* yaw, float* pitch);   /* switch/nx_gyro.c */
+            float gy, gp, k = 32768.0f / 3.14159265f * g_tps.pad_gyro_sens / g_tps.pad_aim_sens;
+            if (nx_gyro_read(&gy, &gp) && g_tps.pad_gyro && aiming()) stick_yaw += gy * k, stick_pitch += gp * k;
+        }
+#endif
     }
     if (!stick || !pad_cam) { run_was = qt_hold = back_wait = hold.held = 0; return 0; }
     m = modern_stick(&lx, &ly, g_tps.pad_dead_move / 100.0f, 1.0f);

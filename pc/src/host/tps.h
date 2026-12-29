@@ -37,6 +37,7 @@ typedef struct TpsConfig {
                                  relative to it) */
     int pad_sens_x, pad_sens_y;   /* right stick camera speed, percent (100: 180 / 120 degrees a second) */
     int pad_aim_sens;             /* right stick while aiming, percent of the above */
+    int pad_gyro, pad_gyro_sens;  /* Switch: the controller's turn aims too; percent of that turn */
     int pad_invert_y;
     int pad_dead_move, pad_dead_look;   /* dead zones of the left / right stick, percent */
     int hud;                  /* "HUD": 0 Auto (with this camera only), 1 On (also the fixed cameras), 2 Off (hud_glue.c) */
