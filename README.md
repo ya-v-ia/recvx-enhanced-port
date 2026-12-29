@@ -28,8 +28,7 @@ The gameplay changes are optional. Turn them off for the original experience.
 
 ## Tested on real hardware
 
-- Played on a real Switch 2 in a **public online co-op game**, from the start to the **first save after the first
-  Tyrant fight**. That is how far the co-op test went.
+- Played on a real Switch 2 in a **public online co-op game**, from the start to the **first typewriter at the Antartic base**.
 - Holds **120 frames per second throughout most of the game** on the built-in display.
 
 The game's own logic runs at its original 30 steps per second. The extra frames are smooth in-between images, so the
@@ -37,17 +36,17 @@ game's speed and timing do not change.
 
 ## Install
 
-You need a Switch 2 that can run homebrew.
+You need a Switch 2 capable of running kaihen.
 
 1. Unpack the release zip to the root of the SD card.
 2. Copy your disc image (`.iso` or `.chd`) to `/switch/recvx-coop/`.
-3. Start the game from the homebrew menu with full memory: open the menu over a game, not from the album.
+3. Start the game from the homebrew menu with full memory
 
-Settings, saves and logs are kept in `/switch/recvx-coop/` too.
+Settings, saves and logs are kept in `/switch/recvx-coop/`
 
 ## 120 Hz
 
-The game switches the built-in display to 120 Hz by itself. To fill it, open **SETTINGS > GRAPHICS** and set:
+The game switches the built-in display to 120 Hz by itself. To utilize it, open **SETTINGS > GRAPHICS** and set:
 
 - **Smoother Motion** to on
 - **Smoother Motion Rate** to **Display Rate**
@@ -60,13 +59,12 @@ On a TV the picture stays at 60 Hz.
 2. The partner picks **MULTIPLAYER > JOIN GAME** and enters the code.
 
 Both players need their own copy of the game and the same co-op version (protocol 64). On PC that is
-[recvx-enhanced-port](https://github.com/aikatore/recvx-enhanced-port) 0.10.0. Room codes go through that project's
-public co-op server; **SETTINGS > CO-OP** has the region, your own server, or none. Trading, shared loot and the rules
+[recvx-enhanced-port](https://github.com/aikatore/recvx-enhanced-port/releases#release-v0.10.0) 0.10.0. **SETTINGS > CO-OP** has the region, your own server, or none. Trading, shared loot and the rules
 are explained in [docs/COOP.md](docs/COOP.md).
 
 ## Leaving the game
 
-Open the pause menu, choose **RETURN TO TITLE**, then **EXIT** on the title menu. You are back in the homebrew menu.
+Open the pause menu, choose **RETURN TO TITLE**, then **EXIT** on the title menu to return to hbmenu.
 
 ## Known limits
 
@@ -78,20 +76,20 @@ Open the pause menu, choose **RETURN TO TITLE**, then **EXIT** on the title menu
 
 ## Reporting a problem
 
-Open an [issue here](https://github.com/ya-v-ia/recvx-enhanced-port/issues), not at the original project. Say what you
-did before it happened and attach `/switch/recvx-coop/recvx.log`, and `recvx-crash.log` if there is one.
+CHECK OTHER ISSUES FOR DUPLICATES FIRST!! 
+
+Open an [issue here](https://github.com/ya-v-ia/recvx-enhanced-port/issues), do NOT open an issue on the original enhanced port repo. Describe in best detail the issue you are experiencing and specify whether you are using the console docked or in handheld mode. Attach logs found at `/switch/recvx-coop/recvx.log`, and `recvx-crash.log` if there are any.
 
 ## Building
 
-You need Docker. [docs/SWITCH2.md](docs/SWITCH2.md) has the commands, how the Switch 2 version works inside, and how to
-debug it.
+Docker is required, documentation can be found at [docs/SWITCH2.md](docs/SWITCH2.md) 
 
 The rest of `docs/` comes from the original project and mostly describes the PC version. The
 [user guide](docs/USER_GUIDE.md) covers the settings and features in detail.
 
 ## Credits
 
-- **Yavia**: the Switch 2 version.
+- **Yavia**: Ounce branch of the port
 - **[aikatore](https://github.com/aikatore/recvx-enhanced-port)** and contributors: recvx-enhanced-port, the port this
   is based on, with its co-op, cameras, randomizers and menus.
 - **[gerisson1996 (RECOMP-GUTO)](https://github.com/gerisson1996/RESIDENT-CODE-VERONICA-NX-PORT)**: the Switch port
@@ -99,9 +97,6 @@ The rest of `docs/` comes from the original project and mostly describes the PC 
 - **[AshfordFamily](https://github.com/AshfordFamily/recvx-decomp)** and contributors: the decompilation behind it all.
 - **[ouncebrew](https://github.com/ouncebrew)**: ounce-devkit and drako3d.
 - The libraries are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-This is an AI-assisted project, like the port it is based on: much of the code was written with AI coding tools. Expect
-bugs.
 
 ## License and legal
 
