@@ -3,28 +3,28 @@
 A native Switch 2 build of the port: the [ounce devkit](https://github.com/ouncebrew/ounce-devkit)
 (libounce in libnx's place) and [drako3d](https://github.com/ouncebrew/drako3d) for the GPU.
 
-**State:** it compiles, links and packs into an NRO, and all shaders compile for the console's GPU. The game code
-with the Switch branches and the SDL layer has been run on Linux: co-op between two such builds and with the
-normal PC build, and leaving the game. This version has not been run on a console yet.
+**State:** played on a console, co-op included.
 
 ## Build
 
 With Docker (Git Bash on Windows):
 
 ```sh
+git -c core.autocrlf=false clone --recursive -b ounce https://github.com/ya-v-ia/recvx-enhanced-port
 git -c core.autocrlf=false clone https://github.com/ouncebrew/ounce-devkit
 docker build -t ounce-devkit ounce-devkit
+cd recvx-enhanced-port
 docker build -t recvx-switch2 -f docker/switch2.Dockerfile docker
 bash scripts/build-switch2.sh
 ```
 
-Output: `build-switch2/pc/recvx-coop.nro`. The image needs to be built once; it holds drako3d and its shader
+Output: `build-switch2/pc/recvx-coop.nro`, and `build-switch2/recvx-coop-<version>-switch2.zip` for a release. The image needs to be built once; it holds drako3d and its shader
 compiler uam2 at fixed commits. Without Docker the same script runs wherever `$DEVKITPRO` has libounce,
 drako3d (in `libounce/`) and `switch-sdl2`, `switch-sdl2_image`, with `uam2`, `python3` and a host C compiler in `PATH`.
 
 ## Install and play
 
-1. Copy `recvx-coop.nro` to `sdmc:/switch/recvx-coop/`.
+1. Unpack the release zip to the root of the SD card (or copy `recvx-coop.nro` to `sdmc:/switch/recvx-coop/`).
 2. Put your own disc image (`.iso` or `.chd`) into the same folder. An image in `sdmc:/switch/recvx/`, the folder of
    the version without co-op, is found too. Settings, saves and logs of the two versions are separate.
 3. Start it from the homebrew menu with full memory (over a game, not the album).

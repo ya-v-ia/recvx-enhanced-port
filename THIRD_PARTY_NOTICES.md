@@ -40,6 +40,9 @@ Each is pinned to one commit (the version above is its tag) and checked by its S
 | mingw-w64 runtime and winpthreads (the Windows builds link with `-static`: both are in `recvx.exe`) | Windows | https://www.mingw-w64.org | winpthreads: MIT and BSD-3-Clause (Lockless Inc.); runtime: public domain, ZPL-2.1 and others, see its text |
 | GNU C Library (the co-op server `recvx-server` is linked statically) | the server archive | https://www.gnu.org/software/libc/ | LGPL-2.1-or-later, with parts under other licences (its `LICENSES`). Our source is public, so the server can be rebuilt and relinked: `docs/SERVER.md` "Building" |
 | libstdc++ and libgcc (Linux and Windows, static) | the game | https://gcc.gnu.org | GPL-3.0 with the GCC Runtime Library Exception: no notice needed |
+| SDL 2, SDL2_image, libpng, libjpeg-turbo, libwebp, zlib (devkitPro's portlibs) | Switch 2 | https://github.com/devkitPro/pacman-packages | zlib, zlib, libpng, IJG and BSD-3-Clause, BSD-3-Clause, zlib |
+| libounce (with libnx and mimalloc), newlib | Switch 2 | https://github.com/ouncebrew/ounce-devkit | ISC, ISC, MIT, newlib's BSD-style licences |
+| drako3d | Switch 2 | https://github.com/ouncebrew/drako3d | zlib |
 | LLVM libc++ (Android, `c++_static`) | the APK | https://libcxx.llvm.org | Apache-2.0 WITH LLVM-exception: no notice needed |
 
 ## Licence texts in the downloads
@@ -57,6 +60,7 @@ them as assets and shows them in F1 > Licences. The build copies them from the f
 | `miniupnpc.txt`, `libnatpmp.txt` | miniupnpc, libnatpmp | the game |
 | `monocypher.txt` | Monocypher | the game, the server |
 | `zstd.txt`, `xxhash.txt`, `bcdec.txt` | zstd, xxHash, bcdec | the game |
+| `SDL2.txt`, `SDL2_image.txt`, `libpng.txt`, `libjpeg-turbo.txt`, `libwebp.txt`, `zlib.txt`, `libnx.txt`, `libounce.txt`, `mimalloc.txt`, `newlib.txt`, `drako3d.txt` | the libraries of the console build | the Switch 2 game |
 | `SMAA.txt`, `BioRand.txt`, `Arm-optimized-routines.txt` | the texts below (`pc/licenses/`) | the game |
 | `BioRand-common.txt` | BioRand common's key routing (`pc/biorand/routing/LICENSE`) | the game |
 | `winpthreads.txt`, `mingw-w64-runtime.txt` | mingw-w64 (`pc/licenses/`, from mingw-w64 v11.0.1, Ubuntu 24.04's) | Windows |

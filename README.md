@@ -8,6 +8,13 @@ Community Discordserver, thanks cristinathegamer056 for setting it up!
 
 # recvx-enhanced-port
 
+> [!NOTE]
+> **Nintendo Switch 2 fork.** This branch (`ounce`) adds a native Switch 2 homebrew build, online co-op with PC
+> included, to [aikatore/recvx-enhanced-port](https://github.com/aikatore/recvx-enhanced-port). Downloads: the
+> [Releases](https://github.com/ya-v-ia/recvx-enhanced-port/releases) of this fork. Installing, playing and building:
+> [docs/SWITCH2.md](docs/SWITCH2.md). Report Switch 2 problems here, not to the original project. The rest of this
+> page is the original project's.
+
 [![build](https://github.com/aikatore/recvx-enhanced-port/actions/workflows/build.yml/badge.svg)](https://github.com/aikatore/recvx-enhanced-port/actions/workflows/build.yml)
 
 A native port of *Resident Evil Code: Veronica X* (PS2) for Windows, Linux and Android, built from the
@@ -186,6 +193,11 @@ follow [docs/BUILDING.md](docs/BUILDING.md).
 
 - **[recvx-decomp](https://github.com/AshfordFamily/recvx-decomp)** by AshfordFamily and its
   contributors: the decompilation this port is built on (MIT).
+- **[recvx-enhanced-port](https://github.com/aikatore/recvx-enhanced-port)** by aikatore and contributors: this port.
+- Switch 2 version: **Yavia**. Its Switch layer comes from the
+  [Switch port](https://github.com/gerisson1996/RESIDENT-CODE-VERONICA-NX-PORT) by gerisson1996 (RECOMP-GUTO); it is
+  built with [ounce-devkit](https://github.com/ouncebrew/ounce-devkit) and
+  [drako3d](https://github.com/ouncebrew/drako3d) by ouncebrew.
 - Libraries: [SDL 3](https://github.com/libsdl-org/SDL) (zlib),
   [Dear ImGui](https://github.com/ocornut/imgui) (MIT),
   [miniupnpc and libnatpmp](https://github.com/miniupnp) (BSD-3-Clause),

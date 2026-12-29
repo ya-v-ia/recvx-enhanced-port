@@ -1,0 +1,2 @@
+# (a Windows clone too: Docker runs it on Linux)
+*.sh text eol=lf

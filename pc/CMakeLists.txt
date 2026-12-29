@@ -414,6 +414,26 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
     endforeach()
 endif()
 
+# The licence texts of everything recvx links statically (THIRD_PARTY_NOTICES.md), from the fetched sources and
+# pc/licenses/: build/licenses/, which pc/tools/package.sh ships as licenses/; the Android build points this at the
+# APK's assets (android/app/build.gradle). ctest licenses: every FetchContent dependency has its text here.
+include(${PROJECT_SOURCE_DIR}/cmake/licenses.cmake)
+set(RECVX_LICENSES_DIR "${CMAKE_BINARY_DIR}/licenses" CACHE PATH "where the build puts the licence texts")
+FetchContent_GetProperties(monocypher)   # (declared in server/)
+set(RECVX_LICENSES
+    recvx-decomp ${DECOMP}/LICENSE
+    imgui ${imgui_SOURCE_DIR}/LICENSE.txt
+    miniupnpc ${miniupnpc_SOURCE_DIR}/miniupnpc/LICENSE
+    libnatpmp ${libnatpmp_SOURCE_DIR}/LICENSE
+    monocypher ${monocypher_SOURCE_DIR}/LICENCE.md
+    zstd ${zstd_SOURCE_DIR}/LICENSE
+    xxhash ${xxhash_SOURCE_DIR}/LICENSE
+    bcdec ${bcdec_SOURCE_DIR}/LICENSE
+    SMAA ${CMAKE_CURRENT_SOURCE_DIR}/licenses/SMAA.txt
+    BioRand ${CMAKE_CURRENT_SOURCE_DIR}/licenses/BioRand.txt
+    BioRand-common ${CMAKE_CURRENT_SOURCE_DIR}/biorand/routing/LICENSE
+    Arm-optimized-routines ${CMAKE_CURRENT_SOURCE_DIR}/licenses/Arm-optimized-routines.txt)
+
 if(NINTENDO_SWITCH2)
     # libnx's linker script with the read-only data moved into the writable data segment (after the
     # RELRO part libnx protects at start): the decomp writes into string literals, as on the PS2.
@@ -449,9 +469,30 @@ if(NINTENDO_SWITCH2)
     target_link_options(recvx PRIVATE -specs=${nx_specs} -T${nx_ld} -Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/recvx.map)
     target_link_libraries(recvx PRIVATE stdc++ biorand_capi)   # (native BioRand linked in: nothing to load at run time)
     set_target_properties(recvx PROPERTIES OUTPUT_NAME recvx-coop SUFFIX .elf)
-    nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/recvx.nacp NAME "Code: Veronica X Co-op" AUTHOR "CVX Enhanced Port" VERSION "${RECVX_VERSION}")
+    nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/recvx.nacp NAME "Code: Veronica X Co-op" AUTHOR "CVX Enhanced Port, RECOMP-GUTO, Yavia" VERSION "${PROJECT_VERSION}")
     nx_create_nro(recvx NACP ${CMAKE_CURRENT_BINARY_DIR}/recvx.nacp ICON ${CMAKE_CURRENT_SOURCE_DIR}/switch/icon.jpg)
-    return()   # (no tests, tools or packages for the console)
+    foreach(t SDL2 libwebp newlib drako3d)
+        list(APPEND RECVX_LICENSES ${t} ${CMAKE_CURRENT_SOURCE_DIR}/licenses/${t}.txt)
+    endforeach()
+    list(APPEND RECVX_LICENSES libnx ${NX_ROOT}/licenses/libnx-ISC.txt libounce ${NX_ROOT}/licenses/libounce-ISC.txt
+                               mimalloc ${NX_ROOT}/licenses/mimalloc-MIT.txt
+                               SDL2_image ${NX_PORTLIBS}/licenses/switch-sdl2_image/COPYING.txt
+                               libpng ${NX_PORTLIBS}/licenses/switch-libpng/LICENSE
+                               libjpeg-turbo ${NX_PORTLIBS}/licenses/switch-libjpeg-turbo/LICENSE.md
+                               zlib ${NX_PORTLIBS}/licenses/switch-zlib/LICENSE)
+    recvx_licenses(recvx "${RECVX_LICENSES_DIR}" ${RECVX_LICENSES})
+    # the release archive: unpacked to the root of the SD card
+    set(nx_zip ${CMAKE_BINARY_DIR}/recvx-coop-${PROJECT_VERSION}-switch2.zip)
+    set(nx_dir ${CMAKE_BINARY_DIR}/package/switch/recvx-coop)
+    add_custom_target(switch2_package
+        COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_BINARY_DIR}/package ${nx_zip}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${nx_dir}
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/recvx-coop.nro ${PROJECT_SOURCE_DIR}/LICENSE
+                ${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md ${PROJECT_SOURCE_DIR}/docs/SWITCH2.md ${nx_dir}
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${RECVX_LICENSES_DIR} ${nx_dir}/licenses
+        COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_BINARY_DIR}/package ${CMAKE_COMMAND} -E tar cf ${nx_zip} --format=zip switch
+        DEPENDS recvx_nro VERBATIM)
+    return()   # (no tests or tools for the console)
 endif()
 
 # ---------------------------------------------------------------- tests
@@ -944,25 +985,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 # ---------------------------------------------------------------- licence texts, SDL's Java, the Python tool tests
-# The licence texts of everything recvx links statically (THIRD_PARTY_NOTICES.md), from the fetched sources and
-# pc/licenses/: build/licenses/, which pc/tools/package.sh ships as licenses/; the Android build points this at the
-# APK's assets (android/app/build.gradle). ctest licenses: every FetchContent dependency has its text here.
-include(${PROJECT_SOURCE_DIR}/cmake/licenses.cmake)
-set(RECVX_LICENSES_DIR "${CMAKE_BINARY_DIR}/licenses" CACHE PATH "where the build puts the licence texts")
-FetchContent_GetProperties(monocypher)   # (declared in server/)
-set(RECVX_LICENSES
-    recvx-decomp ${DECOMP}/LICENSE
-    imgui ${imgui_SOURCE_DIR}/LICENSE.txt
-    miniupnpc ${miniupnpc_SOURCE_DIR}/miniupnpc/LICENSE
-    libnatpmp ${libnatpmp_SOURCE_DIR}/LICENSE
-    monocypher ${monocypher_SOURCE_DIR}/LICENCE.md
-    zstd ${zstd_SOURCE_DIR}/LICENSE
-    xxhash ${xxhash_SOURCE_DIR}/LICENSE
-    bcdec ${bcdec_SOURCE_DIR}/LICENSE
-    SMAA ${CMAKE_CURRENT_SOURCE_DIR}/licenses/SMAA.txt
-    BioRand ${CMAKE_CURRENT_SOURCE_DIR}/licenses/BioRand.txt
-    BioRand-common ${CMAKE_CURRENT_SOURCE_DIR}/biorand/routing/LICENSE
-    Arm-optimized-routines ${CMAKE_CURRENT_SOURCE_DIR}/licenses/Arm-optimized-routines.txt)
+# (the texts common to all builds: RECVX_LICENSES above, before the Switch 2 block)
 if(RECVX_VENDORED_SDL)   # SDL and what it bundles under a licence of its own
     list(APPEND RECVX_LICENSES SDL3 ${sdl3_SOURCE_DIR}/LICENSE.txt SDL3-yuv2rgb ${sdl3_SOURCE_DIR}/src/video/yuv2rgb/LICENSE)
     if(SDL_HIDAPI)
