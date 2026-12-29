@@ -112,7 +112,8 @@ static PFN_glGenTextures f_GenTextures_; static PFN_glDeleteTextures f_DeleteTex
 static PFN_glDisable f_Disable_; static PFN_glBlendFuncSeparate f_BlendFuncSeparate_; static PFN_glBlendEquationSeparate f_BlendEquationSeparate_;
 static PFN_glBlendColor f_BlendColor_; static PFN_glDepthFunc f_DepthFunc_; static PFN_glDepthMask f_DepthMask_;
 static PFN_glColorMask f_ColorMask_; static PFN_glScissor f_Scissor_; static PFN_glViewport f_Viewport_;
-static void state_unknown(void) { memset(&gs_st, 0xFF, sizeof(gs_st)); memset(gs_st.cap, 0, sizeof(gs_st.cap)); memset(tparm, 0, sizeof(tparm)); }
+void gl_state_forget(void) { memset(&gs_st, 0xFF, sizeof(gs_st)); memset(gs_st.cap, 0, sizeof(gs_st.cap)); }   /* (switch/imgui_drako.cpp: set behind these wrappers) */
+static void state_unknown(void) { gl_state_forget(); memset(tparm, 0, sizeof(tparm)); }
 static void GLAPIENTRY f_UseProgram(GLuint p) { if (gs_st.prog != p) { gs_st.prog = p; f_UseProgram_(p); } }
 static void GLAPIENTRY f_BindVertexArray(GLuint a) { if (gs_st.vao != a) { gs_st.vao = a; f_BindVertexArray_(a); } }
 static void GLAPIENTRY f_BindBuffer(GLenum t, GLuint b)

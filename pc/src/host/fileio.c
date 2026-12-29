@@ -59,6 +59,11 @@ static int replace(const char* from, const char* to)
     free(wf);
     free(wt);
     return ok ? 0 : -1;
+#elif defined(__SWITCH__)
+    /* the SD card's rename does not replace an existing file */
+    if (rename(from, to) == 0) return 0;
+    remove(to);
+    return rename(from, to);
 #else
     return rename(from, to);
 #endif
@@ -90,7 +95,7 @@ int pc_replace_file(FILE* f, int ok, const char* tmp, const char* path)
     ok = ok && !ferror(f) && fflush(f) == 0;
 #ifdef _WIN32
     ok = ok && _commit(_fileno(f)) == 0;
-#else
+#elif !defined(__SWITCH__)   /* the Switch's fflush already commits; its fsync can fail */
     ok = ok && fsync(fileno(f)) == 0;
 #endif
     ok = fclose(f) == 0 && ok;

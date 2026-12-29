@@ -9,6 +9,7 @@ typedef ptrdiff_t GLsizeiptr; typedef ptrdiff_t GLintptr;
 #define GLAPIENTRY __stdcall
 #else
 #define GLAPIENTRY
+void gl_state_forget(void);   /* the render state was changed without these functions: nothing of it is known */
 #endif
 
 #define GL_TEXTURE_2D 0xDE1

@@ -337,7 +337,11 @@ void bind_apply_source(void)
 {
     /* SDL drops joystick input while none of our windows has keyboard focus unless this is set;
        an SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS environment variable wins over it */
+#ifdef __SWITCH__
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   /* SDL2 never gives the window keyboard focus here */
+#else
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, g_input_source == INPUT_PAD ? "1" : "0");
+#endif
 }
 
 /* what the player reads on the pad: by the connected pad's family */

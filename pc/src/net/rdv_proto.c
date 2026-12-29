@@ -3,7 +3,10 @@
 #define _CRT_RAND_S                     /* rand_s: RtlGenRandom */
 #else
 #include <errno.h>
-#ifndef __APPLE__   /* (arc4random_buf; iOS has not the header) */
+#ifdef __SWITCH__
+#include <stddef.h>
+void nx_random(void* p, size_t n);      /* switch/nx_net.c */
+#elif !defined(__APPLE__)   /* (arc4random_buf; iOS has not the header) */
 #include <sys/random.h>
 #endif
 #endif
@@ -192,6 +195,8 @@ int rdv_random(void* out, int n)
         memcpy(p, &v, n < 4 ? n : 4);
         p += 4; n -= 4;
     }
+#elif defined(__SWITCH__)
+    nx_random(p, (size_t)n);
 #elif defined(__APPLE__)
     arc4random_buf(p, n);   /* (the system's CSPRNG; it cannot fail) */
 #else

@@ -48,7 +48,7 @@ static int bound;                       /* its port, kept for a new socket (net_
 static uint64_t rx_us;                  /* net_rx_us */
 static int rx_exact;                    /* net_rx_exact */
 #ifndef _WIN32
-static int rx_first;                    /* the socket's first datagram is next (its stamp may be the read's) */
+__attribute__((unused)) static int rx_first;                    /* the socket's first datagram is next (its stamp may be the read's) */
 #endif
 
 #ifdef _WIN32
@@ -130,6 +130,7 @@ int net_open(int port)
     }
     ts_start();
 #else
+#ifndef __SWITCH__   /* (it has no receive times) */
     {   /* the kernel's receive time of every datagram (net_rx_us) */
         int on = 1;
 #ifdef __APPLE__
@@ -139,6 +140,7 @@ int net_open(int port)
 #endif
         rx_first = 1;
     }
+#endif
     bound = net_local_port();
 #endif
     return 1;
@@ -178,6 +180,8 @@ static void resolve_release(NetResolve* r) { if (__atomic_sub_fetch(&r->refs, 1,
 
 #ifdef _WIN32
 static DWORD WINAPI resolve_thread(LPVOID p)
+#elif defined(__SWITCH__)
+static int SDLCALL resolve_thread(void* p)
 #else
 static void* resolve_thread(void* p)
 #endif
@@ -203,6 +207,12 @@ NetResolve* net_resolve_start(const char* host, int port)
         HANDLE t = CreateThread(NULL, 0, resolve_thread, r, 0, NULL);
         if (!t) { free(r); return NULL; }
         CloseHandle(t);
+    }
+#elif defined(__SWITCH__)   /* SDL's: the program ends every thread of those before hbmenu goes on (switch/sdl3compat.c) */
+    {
+        SDL_Thread* t = SDL_CreateThread(resolve_thread, "resolve", r);
+        if (!t) { free(r); return NULL; }
+        SDL_DetachThread(t);
     }
 #else
     {
@@ -415,6 +425,23 @@ int net_recv(NetAddr* from, void* buf, int cap)
         rx_exact = s && s >= drain_end;
         drained = 0;
     }
+#elif defined(__SWITCH__)
+    {
+        socklen_t al = sizeof(a);
+        int tries = 0;
+        while ((n = (int)recvfrom(sock, buf, (size_t)cap, 0, (struct sockaddr*)&a, &al)) < 0 && ++tries < 64 &&
+               (errno == ECONNREFUSED || errno == EHOSTUNREACH || errno == ENETUNREACH))   /* (as below) */
+            al = sizeof(a);
+        if (n < 0) {
+            if (errno == EPIPE || errno == ENOTCONN || errno == EBADF) {   /* the console slept: a new socket on the same port */
+                int port = bound;
+                if (net_open(port) != 1) net_open(0);
+            }
+            return -1;
+        }
+        rx_us = net_us();
+        rx_exact = 0;
+    }
 #else
     {
         struct timespec ts = { 0, 0 };
@@ -557,6 +584,13 @@ int net_local_port(void)
 
 int net_local_ip(char* out, int cap)
 {
+#ifdef __SWITCH__   /* the system knows it */
+    extern unsigned nx_net_ip(void);   /* switch/nx_net.c */
+    const uint32_t ip = nx_net_ip();
+    const unsigned char* b = (const unsigned char*)&ip;
+    snprintf(out, cap, ip ? "%u.%u.%u.%u" : "", b[0], b[1], b[2], b[3]);
+    return ip != 0;
+#else
     /* a connected UDP socket picks the outgoing interface; connect() sends nothing */
     struct sockaddr_in a;
     socklen_t al = sizeof(a);
@@ -576,4 +610,5 @@ int net_local_ip(char* out, int cap)
     }
     closesock(s);
     return ok;
+#endif
 }

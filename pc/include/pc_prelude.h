@@ -510,6 +510,9 @@ void  pc_shot_wall(const float* g, float* wps);   /* free aim: its wall hit wps 
 void  pc_impact_trace(const struct GA_WORK* gap, const float* wps, int fx);   /* test aid RECVX_IMPACT_TRACE (tps_glue.c) */
 int   pc_scoped(int wpn);   /* the weapon aims through its scope (not with "Aim Scoped Weapons Normally", tps_glue.c) */
 #include "ps2sdk_shim.h"
+#ifdef __SWITCH__
+#include <sys/types.h>   /* newlib's own u_long, before ours */
+#endif
 #include "ps2_hw.h"
 #define u_long ps2_u_long
 #ifdef __SSE2__

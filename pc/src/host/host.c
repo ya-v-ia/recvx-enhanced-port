@@ -25,6 +25,7 @@ extern char g_lang_us_iso[1024];   /* import/lang.c */
 #include "../net/biorand_dl.h"
 #include "../movie/movie.h"
 #include "hub.h"
+#include "recommend.h"
 void render_loop(void);
 #include <SDL3/SDL.h>
 #ifdef RECVX_MOBILE
@@ -42,7 +43,7 @@ void __cxa_finalize(void* dso);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#if !defined(_WIN32) && !defined(__ANDROID__)   /* (bionic's backtrace: API 33) */
+#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__SWITCH__)   /* (bionic's backtrace: API 33) */
 #include <execinfo.h>
 #include <signal.h>
 #include <unistd.h>
@@ -157,6 +158,52 @@ void host_log(const char* fmt, ...)
     va_end(ap);
 }
 
+#ifdef __SWITCH__
+bool sdl3c_end_threads(int ms);   /* switch/sdl3compat.c */
+void sdl3c_fatal_screen(const char*), sdl3c_exit_process(void);   /* switch/nx_fatal.c */
+int nx_net_start(void);   /* switch/nx_net.c */
+void nx_net_stop(void);
+
+/* The first exit() handler registered, so the last to run (the co-op goodbye, the settings and the rumble are done).
+   The program returns to hbmenu inside the same process: every thread and system service of ours ends here. A thread
+   that does not end would crash hbmenu: then the process ends instead, to the HOME Menu */
+static void close_devices(void)
+{
+    if (!sdl3c_end_threads(5000)) {
+        host_log("quit: a thread does not stop, ending the process\n");
+        sdl3c_exit_process();
+    }
+    SDL_Quit();
+    nx_net_stop();
+    host_log("quit: devices closed\n");
+}
+
+/* our folder on the SD card, the log (always: no command line from hbmenu), the network */
+static void switch_start(void)
+{
+    static const char home[] = "sdmc:/switch/recvx-coop/";
+    extern void log_start(const char*);
+    char line[4096];
+    FILE* e;
+    atexit(close_devices);
+    SDL_CreateDirectory("sdmc:/switch/recvx-coop");
+    pc_chdir(home);
+    log_start("sdmc:/switch/recvx-coop/recvx.log");
+    /* debugging aid: env.txt there, one NAME=value per line, sets environment variables */
+    for (e = fopen("sdmc:/switch/recvx-coop/env.txt", "rb"); e && fgets(line, sizeof(line), e);) {
+        char* eq = strchr(line, '=');
+        line[strcspn(line, "\r\n")] = 0;
+        if (!eq || line[0] == '#') continue;
+        *eq = 0;
+        setenv(line, eq + 1, 1);
+        host_log("switch: env %s=%s\n", line, eq + 1);
+    }
+    if (e) fclose(e);
+    SDL_SetHint(SDL_HINT_THREAD_STACK_SIZE, "8388608");   /* the game thread's, as elsewhere: packets in the game's locals */
+    if (!nx_net_start()) host_log("switch: no network: co-op cannot be used\n");
+}
+#endif
+
 void host_fatal(const char* fmt, ...)
 {
     char buf[1024];
@@ -165,8 +212,14 @@ void host_fatal(const char* fmt, ...)
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     fprintf(stderr, "fatal: %s\n", buf);
+#ifdef __SWITCH__
+    /* from any thread, with the others running: the system's error screen, then the whole process ends */
+    sdl3c_fatal_screen(buf);
+    sdl3c_exit_process();
+#else
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Code: Veronica X", buf, g_window);
     host_exit(1);
+#endif
 }
 
 /* exit() for any thread. exit() runs the libraries' exit handlers too, and the graphics driver's unmaps its context: called on
@@ -180,7 +233,12 @@ void host_exit(int code)
     if (SDL_IsMainThread()) exit(code);
     __atomic_store_n(&exit_code, code & 0xFF, __ATOMIC_RELEASE);
     SDL_Delay(3000);
-    if (__atomic_load_n(&exit_code, __ATOMIC_ACQUIRE) >= 0) _exit(code);
+    if (__atomic_load_n(&exit_code, __ATOMIC_ACQUIRE) >= 0)
+#ifdef __SWITCH__
+        sdl3c_exit_process();
+#else
+        _exit(code);
+#endif
     for (;;) SDL_Delay(1000);   /* (the main thread is in its exit handlers) */
 }
 
@@ -214,6 +272,9 @@ static void leave(int code)
     host_log("quit: the app ends\n");
     __cxa_finalize(&__dso_handle);
     longjmp(quit_jmp, 1);
+#endif
+#ifdef __SWITCH__
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);   /* now: exit() ends the graphics service before the handlers that drako3d needs it for */
 #endif
     exit(code);
 }
@@ -301,7 +362,7 @@ void host_pump_events(void)
     if (__atomic_exchange_n(&g_import_reload, 0, __ATOMIC_ACQ_REL)) { import_registry_load(); lang_scan(); }   /* (the IMPORT screen's extraction or delete) */
 }
 
-#if !defined(_WIN32) && !defined(__ANDROID__)
+#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__SWITCH__)
 /* debugging aid: RECVX_WATCHDOG=<seconds> prints a backtrace and exits (headless runs) */
 static void watchdog(int sig)
 {
@@ -361,7 +422,11 @@ static void usage(void)
 static char log_path[1024], profile_path[1024];
 static int iso_given;   /* image from the command line / RECVX_ISO: no file selector */
 static int save_given;  /* --save-dir */
+#ifdef __SWITCH__
+static char save_default[1024] = "sdmc:/switch/recvx-coop/save";
+#else
 static char save_default[1024] = "save";   /* Android: the app folder's, absolute (home_dir) */
+#endif
 static int voice_plan = -1;          /* --voice-plan SEED (cast.h voice_plan_export) */
 static char voice_plan_out[1024];    /* --out */
 int ADXF_LoadPartitionNw(int ptid, const char* fname, void* dir, void* ptinfo);   /* audio/adx.c */
@@ -395,6 +460,9 @@ static void home_dir(void)
 #endif
     const char* base, *data = SDL_getenv("RECOMPLAUNCHER_DATA");
     if (save_given) return;
+#ifdef __SWITCH__
+    return;   /* (switch_start) */
+#endif
 #ifdef __APPLE__
     /* in an app bundle (read-only, replaced by an update): ~/Library/Application Support/CVX Enhanced Port, by the same way */
     if ((!data || !*data) && (base = SDL_GetBasePath()) && strstr(base, ".app/")) {
@@ -559,6 +627,9 @@ static int disc_in_folder(void)
 int main(int argc, char** argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0); /* the game's printf diagnostics */
+#ifdef __SWITCH__
+    switch_start();
+#endif
     ps2_memory_init();   /* first: a DLL loaded later (WinHTTP's, the GPU driver's) moves aside, one loaded before can't */
     argv = pc_utf8_argv(argc, argv);   /* paths are UTF-8 everywhere (fileio.h) */
     main_argc = argc;
@@ -570,6 +641,15 @@ int main(int argc, char** argv)
        90/120 Hz display gets one in-between image a game frame (each a replay of the frame's draws), not three */
     g_config.dyn_res = 1;
     g_config.fps_limit = 2;
+#endif
+#ifdef __SWITCH__
+    /* one display and one GPU: fixed first-start defaults instead of the measurement (recommend_first_start). The
+       picture a little brighter for the darks */
+    g_config.fullscreen = 1;
+    g_config.scale = 2;
+    g_config.anti_aliasing = 2;
+    g_config.brightness = 12;
+    g_config.gamma = 13;
 #endif
     menu_defaults_capture();   /* the settings' defaults, before the command line and recvx.ini (the new menu's Default) */
 #ifdef RECVX_MOBILE
@@ -588,13 +668,16 @@ int main(int argc, char** argv)
     if (!profile_path[0] && SDL_getenv("RECVX_PROFILE_CSV")) SDL_strlcpy(profile_path, SDL_getenv("RECVX_PROFILE_CSV"), sizeof(profile_path));
     if (profile_path[0]) { extern void prof_open_csv(const char*); prof_open_csv(profile_path); }
 #ifndef _WIN32
-#ifndef __ANDROID__
+#if !defined(__ANDROID__) && !defined(__SWITCH__)
     if (getenv("RECVX_WATCHDOG")) { signal(SIGALRM, watchdog); alarm((unsigned)atoi(getenv("RECVX_WATCHDOG"))); }
 #endif
     { extern void profile_start(void); profile_start(); }
 #endif
     config_load();
     parse_args(argc, argv);   /* command line overrides the saved settings */
+#ifdef __SWITCH__
+    g_rec_mask = 0;   /* (above) */
+#endif
     {   /* a CHD converted to an ISO before (import/chd.h, glue/chd_menu.c): the ISO played while both are as they were (a
            launcher keeps passing the CHD); recvx.ini's iso keeps naming the CHD */
         const char* iso = chd_iso_mapped(g_config.iso_path);

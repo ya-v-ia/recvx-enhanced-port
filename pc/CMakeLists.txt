@@ -39,7 +39,35 @@ set(KATANA_INC ${DECOMP}/include/recvx-decomp-katana/KATANA/Include)
 # depend on a (32-bit) SDL3 package being installed. SDL still dlopen()s the system's
 # X11/Wayland/audio libraries at runtime.
 option(RECVX_VENDORED_SDL "Build SDL3 from source and link it statically" ON)
-if(RECVX_VENDORED_SDL)
+if(NINTENDO_SWITCH2)
+    # The Switch 2 has no OpenGL: switch/gl_drako.c stands in for it (and for the EGL SDL2 calls) on
+    # drako3d. The SDL3 calls go through a layer over SDL2
+    # (switch/sdl3compat.c), devkitPro's for the Switch, linked by name: its .pc file would bring libnx and
+    # Mesa along. The shaders are compiled here (uam2): the console cannot.
+    option(RECVX_DRAKO_DEBUG "Link drako3d's checking library: a wrong call ends in a message instead of a GPU fault" OFF)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    find_program(UAM2 uam2 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+    find_program(RECVX_HOST_CC NAMES cc gcc clang REQUIRED NO_CMAKE_FIND_ROOT_PATH)   # the build machine's
+    set(shaders ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+    add_custom_command(OUTPUT ${shaders}/drako_shaders.c ${shaders}/drako_shaders.bin
+        COMMAND ${CMAKE_COMMAND} -E rm -rf ${shaders}/glsl
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${shaders}/glsl
+        COMMAND ${RECVX_HOST_CC} -O1 -w -o ${shaders}/dump_shaders ${CMAKE_CURRENT_SOURCE_DIR}/tools/dump_shaders.c
+        COMMAND ${shaders}/dump_shaders ${shaders}/glsl
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/dksh_shaders.py ${shaders}/glsl
+                ${shaders}/drako_shaders.c ${shaders}/drako_shaders.bin --cc ${RECVX_HOST_CC} --uam ${UAM2}
+        DEPENDS tools/dump_shaders.c tools/dksh_shaders.py src/gs/gs_shaders.h src/gs/aa_shaders.h src/gs/probe_shaders.h switch/imgui_drako_shaders.h
+        COMMENT "Compiling the shaders for the Switch 2" VERBATIM)
+    add_library(sdl3compat STATIC switch/sdl3compat.c switch/nx_fatal.c switch/nx_log.c switch/nx_gyro.c switch/nx_net.c
+        switch/gl_drako.c ${shaders}/drako_shaders.c)
+    set(NX_PORTLIBS ${DEVKITPRO}/portlibs/switch)
+    target_include_directories(sdl3compat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/switch/include ${NX_PORTLIBS}/include ${NX_PORTLIBS}/include/SDL2)
+    target_include_directories(sdl3compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/switch)
+    target_link_directories(sdl3compat PUBLIC ${NX_PORTLIBS}/lib)
+    target_link_libraries(sdl3compat PUBLIC SDL2_image png jpeg webp z SDL2 $<IF:$<BOOL:${RECVX_DRAKO_DEBUG}>,drako3dd,drako3d> stdc++)
+    add_library(SDL3::SDL3 ALIAS sdl3compat)
+    set(RECVX_VENDORED_SDL OFF)
+elseif(RECVX_VENDORED_SDL)
     include(FetchContent)
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -57,10 +85,18 @@ include(FetchContent)
 FetchContent_Declare(imgui URL https://github.com/ocornut/imgui/archive/1ddd7ee13d12cf2663ca175141e38398fab39711.tar.gz   # v1.93.1
                      URL_HASH SHA256=746b8d9c2e5c636cb539b5495db4085b58bf724ec6d3f91d4a2dd2e02780196f)
 FetchContent_MakeAvailable(imgui)
+set(IMGUI_BACKENDS ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+if(NINTENDO_SWITCH2)   # the SDL2 backend, behind switch/imgui/imgui_impl_sdl3.h; the renderer on drako3d
+    set(IMGUI_BACKENDS ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl2.cpp switch/imgui_sdl2_shim.cpp switch/imgui_drako.cpp)
+endif()
 add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp
     ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+    ${IMGUI_BACKENDS})
+if(NINTENDO_SWITCH2)
+    target_include_directories(imgui BEFORE PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/switch/imgui)
+    target_compile_definitions(imgui PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
+endif()
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
 target_compile_options(imgui PRIVATE -ffp-contract=off)   # (the menus' layout as on x86)
@@ -78,6 +114,16 @@ FetchContent_Declare(libnatpmp URL https://github.com/miniupnp/libnatpmp/archive
 FetchContent_MakeAvailable(miniupnpc libnatpmp)
 if(APPLE)   # libnatpmp's folder has a file "version", which libc++'s <version> would find first
     set_property(TARGET natpmp PROPERTY INTERFACE_INCLUDE_DIRECTORIES "$<$<COMPILE_LANGUAGE:C>:${libnatpmp_SOURCE_DIR}>")
+endif()
+
+if(NINTENDO_SWITCH2)   # headers of libnx they do not include themselves; pc/switch/nx_net.c knows the gateway
+    foreach(t libminiupnpc-static natpmp)
+        target_include_directories(${t} PRIVATE switch/include)
+        target_compile_options(${t} PRIVATE "SHELL:-include arpa/inet.h" "SHELL:-include nx_if.h")
+    endforeach()
+    get_target_property(natpmp_src natpmp SOURCES)
+    list(FILTER natpmp_src EXCLUDE REGEX "getgateway\\.c$")
+    set_property(TARGET natpmp PROPERTY SOURCES ${natpmp_src})
 endif()
 
 if(IOS)   # libnatpmp reads the gateway from the routing table; the iOS SDK leaves the header out, the kernel's is macOS's
@@ -324,7 +370,9 @@ if(APPLE)
                         -Wl,-no_data_const)
     target_link_libraries(recvx PRIVATE "-framework CoreText")   # (overlay.cpp apple_font)
 endif()
-if(IOS)
+if(NINTENDO_SWITCH2)
+    set_target_properties(recvx PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+elseif(IOS)
     target_link_libraries(recvx PRIVATE biorand_capi "-framework OpenGLES" "-framework UniformTypeIdentifiers")   # (native BioRand linked in; the rest SDL names)
     set_target_properties(recvx PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)   # (biorand_capi's file)
 else()
@@ -364,6 +412,46 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
                bhControlEvent bhDrawEnemy bhDrawEneObject bhDrawEffect bhDrawObjItm bhDrawGeneralPurposeWater bhCheckCut)
         target_link_options(recvx PRIVATE -Wl,--wrap=${fn})
     endforeach()
+endif()
+
+if(NINTENDO_SWITCH2)
+    # libnx's linker script with the read-only data moved into the writable data segment (after the
+    # RELRO part libnx protects at start): the decomp writes into string literals, as on the PS2.
+    # __executable_start: the image's first byte (memory.c gives the image DMA addresses).
+    file(READ ${NX_ROOT}/switch.ld NX_LD)
+    set(nx_ro "*(.rodata .rodata.* .gnu.linkonce.r.*)")
+    set(nx_rw "*(.data .data.* .gnu.linkonce.d.*)")
+    string(FIND "${NX_LD}" "${nx_ro}" nx_ro_at)
+    string(FIND "${NX_LD}" "${nx_rw}" nx_rw_at)
+    string(FIND "${NX_LD}" "KEEP (*(.crt0))" nx_crt0_at)
+    if(nx_ro_at LESS 0 OR nx_rw_at LESS 0 OR nx_crt0_at LESS 0)
+        message(FATAL_ERROR "libnx's switch.ld changed: update the edits in pc/CMakeLists.txt")
+    endif()
+    # inside .text, not at the top level: there it would be an absolute 0, not moved with the image
+    string(REPLACE "KEEP (*(.crt0))" "__executable_start = .; KEEP (*(.crt0))" NX_LD "${NX_LD}")
+    string(REPLACE "${nx_ro}" "" NX_LD "${NX_LD}")
+    string(REPLACE "${nx_rw}" "${nx_rw} ${nx_ro}" NX_LD "${NX_LD}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/recvx.ld "${NX_LD}")
+    # switch.specs names its own script (-T): the same specs without it, and ours on the command line
+    # (NX_ROOT is libounce, which keeps libnx's script and file names)
+    get_filename_component(nx_lib ${NX_ROOT} NAME)
+    file(READ ${NX_ROOT}/switch.specs NX_SPECS)
+    string(REPLACE "-T %:getenv(DEVKITPRO /${nx_lib}/switch.ld) " "" NX_SPECS "${NX_SPECS}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/recvx.specs "${NX_SPECS}")
+    set(nx_ld ${CMAKE_CURRENT_BINARY_DIR}/recvx.ld)
+    set(nx_specs ${CMAKE_CURRENT_BINARY_DIR}/recvx.specs)
+    find_program(CYGPATH cygpath)
+    if(CYGPATH)   # the compiler is a native Windows program: it reads C:/ paths
+        execute_process(COMMAND ${CYGPATH} -m ${nx_ld} OUTPUT_VARIABLE nx_ld OUTPUT_STRIP_TRAILING_WHITESPACE)
+        execute_process(COMMAND ${CYGPATH} -m ${nx_specs} OUTPUT_VARIABLE nx_specs OUTPUT_STRIP_TRAILING_WHITESPACE)
+    endif()
+    string(REGEX REPLACE "-specs=[^ ]*switch.specs" "" CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
+    target_link_options(recvx PRIVATE -specs=${nx_specs} -T${nx_ld} -Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/recvx.map)
+    target_link_libraries(recvx PRIVATE stdc++ biorand_capi)   # (native BioRand linked in: nothing to load at run time)
+    set_target_properties(recvx PROPERTIES OUTPUT_NAME recvx-coop SUFFIX .elf)
+    nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/recvx.nacp NAME "Code: Veronica X Co-op" AUTHOR "CVX Enhanced Port" VERSION "${RECVX_VERSION}")
+    nx_create_nro(recvx NACP ${CMAKE_CURRENT_BINARY_DIR}/recvx.nacp ICON ${CMAKE_CURRENT_SOURCE_DIR}/switch/icon.jpg)
+    return()   # (no tests, tools or packages for the console)
 endif()
 
 # ---------------------------------------------------------------- tests

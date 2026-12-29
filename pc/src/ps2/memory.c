@@ -24,7 +24,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef _WIN32
+#ifdef __SWITCH__
+#include <malloc.h>
+#elif !defined(_WIN32)
 #include <sys/mman.h>
 #ifdef __APPLE__
 #include <mach-o/loader.h>
@@ -38,7 +40,7 @@ extern const struct mach_header_64 _mh_execute_header;   /* the program's own im
 
 Ps2FakeRegs ps2_regs;
 
-#ifndef __APPLE__
+#if !defined(__APPLE__) && !defined(__SWITCH__)
 #ifdef __ANDROID__
 /* Android: the game is libmain.so in the app's process (the executable is app_process): our image is the object
    that holds ps2_regs */
@@ -55,8 +57,8 @@ static int not_self(const struct dl_phdr_info* info)
 #endif
 
 /* (Apple: the constants and literals are linked into the writable data, pc/CMakeLists.txt: code-signed pages can't be made
-   writable) */
-#if !defined(_WIN32) && !defined(__APPLE__)
+   writable. The Switch: the same, by the linker script) */
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__SWITCH__)
 /* The decomp writes into string literals (no MMU protection on the EE). Make the
    executable's read-only data writable. */
 static int unprotect_cb(struct dl_phdr_info* info, size_t sz, void* data)
@@ -80,7 +82,13 @@ static int unprotect_cb(struct dl_phdr_info* info, size_t sz, void* data)
 }
 #endif
 
-#ifdef __APPLE__
+#ifdef __SWITCH__
+static void dma_image(void)   /* the whole image, .bss included */
+{
+    extern char __executable_start, __end__;   /* (the linker script, pc/CMakeLists.txt) */
+    if (!ps2_dma_region(&__executable_start, (uint32_t)(&__end__ - &__executable_start))) host_fatal("Cannot map game memory for the DMA.");
+}
+#elif defined(__APPLE__)
 static void dma_image(void)   /* the data segments of the program's image */
 {
     const struct mach_header_64* h = &_mh_execute_header;
@@ -115,12 +123,16 @@ uintptr_t ps2_spr_base = PS2_SPR_EE;
 static void spr_high(void)
 {
     void* p = NULL;
+#ifdef __SWITCH__
+    if (!(p = memalign(PS2_SPR_SIZE, PS2_SPR_SIZE))) host_fatal("Cannot reserve game memory (16 KB).");
+#else
     if (posix_memalign(&p, PS2_SPR_SIZE, PS2_SPR_SIZE)) host_fatal("Cannot reserve game memory (16 KB).");
+#endif
     memset(p, 0, PS2_SPR_SIZE);
     ps2_spr_base = (uintptr_t)p;
 }
 #endif
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__SWITCH__)
 void ps2_memory_report(void) {}
 #else
 static char spr_who[512];   /* why the scratchpad moved: what holds 0x70000000 ("" unknown) */
@@ -250,7 +262,7 @@ void ps2_memory_init(void)
                 host_fatal("Cannot access game memory (%.8s).", (const char*)sh->Name);
         }
     }
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(__SWITCH__)
     spr_high();
 #else
     spr_init();
@@ -284,7 +296,7 @@ void ps2_memory_init(void)
         uint8_t* base = (uint8_t*)GetModuleHandleA(NULL);
         IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
         if (!ps2_dma_region(base, nt->OptionalHeader.SizeOfImage)) host_fatal("Cannot map game memory for the DMA.");
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(__SWITCH__)
         dma_image();
 #else
         dl_iterate_phdr(dma_image_cb, NULL);
@@ -302,6 +314,15 @@ void ps2_dma_thread_stack(void)
     MEMORY_BASIC_INFORMATION mbi;
     NT_TIB* tib = (NT_TIB*)NtCurrentTeb();
     if (!VirtualQuery(&mbi, &mbi, sizeof(mbi)) || !ps2_dma_region(mbi.AllocationBase, (uint32_t)((uintptr_t)tib->StackBase - (uintptr_t)mbi.AllocationBase)))
+        host_fatal("Cannot map the game thread's stack for the DMA.");
+#elif defined(__SWITCH__)
+    /* libnx's Thread as far as this needs it (<switch.h> clashes with the PS2 names). A thread runs on the stack's
+       mirror; one with memory of its own on that */
+    extern struct { uint32_t handle; unsigned char owns; void *mem, *mirror; size_t size; }* threadGetSelf(void);
+    char local, *lo = threadGetSelf()->mirror;
+    size_t n = threadGetSelf()->size;
+    if ((uintptr_t)&local - (uintptr_t)lo >= n) lo = threadGetSelf()->mem;
+    if ((uintptr_t)&local - (uintptr_t)lo >= n || !ps2_dma_region(lo, (uint32_t)n))
         host_fatal("Cannot map the game thread's stack for the DMA.");
 #elif defined(__APPLE__)
     size_t n = pthread_get_stacksize_np(pthread_self());
@@ -336,6 +357,9 @@ static void dma_unmap(void* p, uint32_t len)
 #ifdef _WIN32
     (void)len;
     VirtualFree(p, 0, MEM_RELEASE);
+#elif defined(__SWITCH__)
+    (void)len;
+    free(p);
 #else
     munmap(p, len);
 #endif
@@ -356,6 +380,8 @@ void* ps2_dma_alloc(int slot, uint32_t len)
 #endif
 #ifdef _WIN32
     p = VirtualAlloc(NULL, len, MEM_COMMIT | MEM_RESERVE | MEM_TOP_DOWN, PAGE_READWRITE);
+#elif defined(__SWITCH__)
+    if ((p = memalign(4096, len))) memset(p, 0, len);
 #else
     p = mmap(NULL, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (p == MAP_FAILED) p = NULL;

@@ -53,7 +53,7 @@ static const char* mods_dir(void) { return SDL_getenv("RECVX_MODS") ? SDL_getenv
 /* the module next to the program (Android: in the APK's library folder, found by its name) */
 static int load(void)
 {
-#ifdef RECVX_IOS   /* linked in: an app there has no loose library beside it, and each more is one more thing to sign */
+#if defined(RECVX_IOS) || defined(__SWITCH__)   /* linked in: an app there has no loose library beside it, and each more is one more thing to sign */
     g.generate = brn_generate;
     g.prune = brn_prune_runs;
     return 1;

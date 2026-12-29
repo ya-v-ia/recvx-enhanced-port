@@ -63,7 +63,7 @@
 #endif
 #endif
 
-#if defined(__ANDROID__) || defined(__APPLE__)
+#if defined(__ANDROID__) || defined(__APPLE__) || defined(__SWITCH__)
 #define UPD_NOTICE_ONLY 1   /* an app does not replace itself: the dialog says where the release is and opens the page */
 #endif
 
