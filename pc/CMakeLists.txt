@@ -488,7 +488,7 @@ if(NINTENDO_SWITCH2)
         COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_BINARY_DIR}/package ${nx_zip}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${nx_dir}
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_BINARY_DIR}/recvx-coop.nro ${PROJECT_SOURCE_DIR}/LICENSE
-                ${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md ${PROJECT_SOURCE_DIR}/docs/SWITCH2.md ${nx_dir}
+                ${PROJECT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md ${PROJECT_SOURCE_DIR}/pc/switch/HOW_TO_USE.txt ${nx_dir}
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${RECVX_LICENSES_DIR} ${nx_dir}/licenses
         COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_BINARY_DIR}/package ${CMAKE_COMMAND} -E tar cf ${nx_zip} --format=zip switch
         DEPENDS recvx_nro VERBATIM)

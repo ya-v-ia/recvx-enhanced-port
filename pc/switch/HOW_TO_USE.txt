@@ -1,0 +1,77 @@
+CODE: VERONICA X CO-OP FOR NINTENDO SWITCH 2
+============================================
+
+No game data is included. You need your own disc image of the PS2 US release
+(SLUS-20184) as an .iso or .chd file.
+
+
+INSTALL
+-------
+1. Unpack the zip to the root of the SD card. You get:
+       /switch/recvx-coop/recvx-coop.nro
+2. Copy your disc image into the same folder. Any file name works. Keep only
+   one image there.
+       /switch/recvx-coop/your-game.iso
+3. Open the homebrew menu with full memory: hold R while you start an
+   installed game. The album does not give the game enough memory.
+4. Start "Code: Veronica X Co-op".
+
+To update, replace recvx-coop.nro. Your saves and settings stay.
+
+
+BUTTONS (fixed cameras, the default view)
+-----------------------------------------
+Move                    left stick or d-pad
+Run                     hold B
+Action, confirm         A
+Cancel                  B
+Aim                     hold R
+Fire                    A while aiming
+Quick knife             hold ZR
+Reload                  hold R, press Y
+Inventory               +
+Map                     Y
+Pause menu              -
+
+The pause menu has the camera (Fixed, Over Shoulder, First Person) and the
+settings.
+
+Over Shoulder and First Person use other buttons: move with the left stick,
+look with the right stick, aim ZL, fire ZR, reload R, quick knife L, run X,
+action A, inventory Y, map -, pause menu +. Gyro aiming works in these two.
+
+All buttons can be changed under SETTINGS > CONTROLS.
+
+
+120 HZ (built-in display only)
+------------------------------
+Under SETTINGS > GRAPHICS:
+    Smoother Motion         on
+    Smoother Motion Rate    Display Rate
+
+
+ONLINE CO-OP
+------------
+Both players need their own copy of the game and the same co-op version
+(protocol 64). On PC that is recvx-enhanced-port 0.10.0.
+
+Host:     title menu > MULTIPLAYER > HOST GAME, then share the room code.
+Partner:  title menu > MULTIPLAYER > JOIN GAME, then enter the code.
+
+Both players must choose the same server under SETTINGS > CO-OP.
+
+
+LEAVE THE GAME
+--------------
+Pause menu > RETURN TO TITLE, then EXIT on the title menu.
+
+
+PROBLEMS
+--------
+Does not start:   check that the .iso or .chd is in /switch/recvx-coop/ and that
+                  the homebrew menu has full memory (see INSTALL).
+Anything else:    look for an existing report, then open an issue at
+                  https://github.com/ya-v-ia/recvx-enhanced-port/issues
+                  Say whether you play docked or handheld, and attach
+                  /switch/recvx-coop/recvx.log (and recvx-crash.log if there
+                  is one).

@@ -1,2 +1,4 @@
 # (a Windows clone too: Docker runs it on Linux)
 *.sh text eol=lf
+# (read on Windows, from the release zip)
+pc/switch/HOW_TO_USE.txt text eol=crlf
